@@ -22,13 +22,28 @@ PENPOT_ENABLE_MCP="${PENPOT_ENABLE_MCP:-false}"
 PENPOT_MCP_FEEDBACK_EMAIL="${PENPOT_MCP_FEEDBACK_EMAIL:-}"
 COMPOSE_PROFILE_LIST=()
 
+load_existing_local_database_password() {
+  if [[ -r "${ENV_FILE}" ]]; then
+    sed -n 's/^PENPOT_DATABASE_PASSWORD="\([^"]*\)"$/\1/p' "${ENV_FILE}" | tail -n 1
+  fi
+}
+
 case "${PENPOT_DATABASE_MODE}" in
   local)
     PENPOT_DATABASE_HOST="${PENPOT_DATABASE_HOST:-penpot-postgres}"
     PENPOT_DATABASE_PORT="${PENPOT_DATABASE_PORT:-5432}"
     PENPOT_DATABASE_NAME="${PENPOT_DATABASE_NAME:-penpot}"
     PENPOT_DATABASE_USERNAME="${PENPOT_DATABASE_USERNAME:-penpot}"
-    PENPOT_DATABASE_PASSWORD="${PENPOT_DATABASE_PASSWORD:-penpot}"
+    if [[ -z "${PENPOT_DATABASE_PASSWORD:-}" ]]; then
+      PENPOT_DATABASE_PASSWORD="$(load_existing_local_database_password)"
+      if [[ -z "${PENPOT_DATABASE_PASSWORD}" ]]; then
+        if ! command -v openssl >/dev/null 2>&1; then
+          echo "openssl is required to generate the local PostgreSQL password" >&2
+          exit 1
+        fi
+        PENPOT_DATABASE_PASSWORD="$(openssl rand -hex 32)"
+      fi
+    fi
     PENPOT_DATABASE_URI="${PENPOT_DATABASE_URI:-postgresql://${PENPOT_DATABASE_HOST}:${PENPOT_DATABASE_PORT}/${PENPOT_DATABASE_NAME}}"
     COMPOSE_PROFILE_LIST+=(local-postgres)
     ;;

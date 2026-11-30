@@ -6,7 +6,7 @@ COMPOSE_BIN="docker-compose-linux-x86_64"
 COMPOSE_DOWNLOAD_URL="https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/${COMPOSE_BIN}"
 COMPOSE_CHECKSUM_URL="https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/checksums.txt"
 
-sudo dnf install -y docker
+sudo dnf install -y docker openssl
 sudo mkdir -p /usr/local/lib/docker/cli-plugins
 curl -fsSL "${COMPOSE_DOWNLOAD_URL}" -o /tmp/docker-compose
 curl -fsSL "${COMPOSE_CHECKSUM_URL}" -o /tmp/docker-compose-checksums.txt
