@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="878" viewBox="0 0 1560 878">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M1,1 L10,6 L1,11" fill="none" stroke="#586174" stroke-width="2"/></marker>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #202938; }
+      .title { font-size: 32px; font-weight: 700; }
+      .sub { font-size: 17px; fill: #586174; }
+      .label { font-size: 19px; font-weight: 700; }
+      .small { font-size: 15px; }
+      .tiny { font-size: 13px; }
+      .account { fill: #fbfcfe; stroke: #8795a7; stroke-width: 2; }
+      .boundary { fill: #f6f8fb; stroke: #63758b; stroke-width: 2; }
+      .subnet { fill: #fff; stroke: #8d9bad; stroke-width: 1.5; stroke-dasharray: 7 5; }
+      .service { fill: #fff; stroke: #d5dce5; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #586174; stroke-width: 2.3; marker-end: url(#arrow); }
+      .dashed { fill: none; stroke: #586174; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1560" height="878" fill="#ffffff"/>
+  <text x="56" y="58" class="title">Penpot Single-Node for AWS</text>
+  <text x="56" y="88" class="sub">Default customer deployment: HTTPS through an Application Load Balancer</text>
+  <text x="56" y="116" class="small">Customer provides DNS, VPC and subnets, key pair, and issued ACM certificate.</text>
+
+  <rect x="46" y="151" width="274" height="602" fill="#fbfcfe" stroke="#c7d0dc" stroke-width="1.5" rx="18"/>
+  <text x="68" y="184" class="label">Customer access</text>
+  <rect x="76" y="222" width="212" height="94" class="service" rx="12"/>
+  <text x="98" y="258" class="label">Browser</text>
+  <text x="98" y="286" class="small">https://customer-domain</text>
+  <rect x="76" y="365" width="212" height="105" class="service" rx="12"/>
+  <image x="91" y="382" width="54" height="54" href="aws/Arch_AWS-Certificate-Manager_64.svg"/>
+  <text x="151" y="405" class="small" font-weight="700">AWS Certificate</text>
+  <text x="151" y="428" class="small">Manager (ACM)</text>
+  <text x="96" y="451" class="tiny">Issued certificate for hostname</text>
+  <rect x="76" y="519" width="212" height="112" class="service" rx="12"/>
+  <text x="96" y="554" class="small" font-weight="700">Customer DNS</text>
+  <text x="96" y="581" class="small">Alias / CNAME to ALB</text>
+  <text x="96" y="608" class="tiny">Managed by the customer</text>
+
+  <rect x="365" y="151" width="1148" height="602" class="account" rx="22"/>
+  <text x="395" y="186" class="label">Customer AWS account</text>
+  <rect x="395" y="219" width="861" height="510" class="boundary" rx="18"/>
+  <text x="420" y="253" class="label">Customer-provided VPC</text>
+  <text x="420" y="277" class="tiny">DNS support enabled · public subnets route through the customer's internet gateway</text>
+
+  <rect x="420" y="296" width="405" height="407" class="subnet" rx="14"/>
+  <text x="442" y="328" class="small" font-weight="700">Public subnet A · Availability Zone 1</text>
+  <rect x="840" y="296" width="391" height="407" class="subnet" rx="14"/>
+  <text x="862" y="328" class="small" font-weight="700">Public subnet B · Availability Zone 2</text>
+
+  <rect x="465" y="393" width="232" height="245" class="service" rx="12"/>
+  <image x="548" y="408" width="64" height="64" href="aws/Arch_Amazon-EC2_64.svg"/>
+  <text x="490" y="494" class="label">Penpot host</text>
+  <text x="490" y="520" class="small">Amazon EC2</text>
+  <text x="490" y="552" class="small">Penpot services in Docker</text>
+  <text x="490" y="579" class="small">Local PostgreSQL and Valkey</text>
+  <text x="490" y="612" class="tiny">Single host; no application or DB HA</text>
+
+  <rect x="733" y="387" width="302" height="132" class="service" rx="12"/>
+  <image x="751" y="403" width="64" height="64" href="aws/Arch_Elastic-Load-Balancing_64.svg"/>
+  <text x="826" y="426" class="label">Application Load</text>
+  <text x="826" y="451" class="label">Balancer (ALB)</text>
+  <text x="751" y="491" class="small">HTTPS listener uses ACM certificate</text>
+
+  <rect x="1280" y="365" width="208" height="210" class="service" rx="12"/>
+  <image x="1351" y="383" width="64" height="64" href="aws/Arch_AWS-Systems-Manager_64.svg"/>
+  <text x="1298" y="476" class="small" font-weight="700">Systems Manager</text>
+  <text x="1298" y="503" class="small">Parameter Store</text>
+  <text x="1298" y="533" class="tiny">SecureString secret</text>
+  <text x="1298" y="557" class="tiny">Read by EC2 instance role</text>
+
+  <path d="M288 268 C440 268 548 316 733 423" class="flow"/>
+  <path d="M288 575 C456 575 573 522 733 464" class="dashed"/>
+  <path d="M288 417 C460 417 584 421 733 450" class="dashed"/>
+  <path d="M733 460 C720 460 710 460 697 460" class="flow"/>
+  <path d="M697 574 C910 629 1092 596 1280 529" class="dashed"/>
+
+  <rect x="365" y="773" width="1148" height="70" fill="#fff" stroke="#d5dce5" stroke-width="1.3" rx="12"/>
+  <image x="391" y="783" width="48" height="48" href="aws/Arch_AWS-CloudFormation_64.svg"/>
+  <text x="451" y="805" class="small" font-weight="700">AWS CloudFormation provisions the stack</text>
+  <text x="451" y="828" class="tiny">EC2 host, ALB, target group, listeners, security groups, instance role, and SSM association.</text>
+</svg>

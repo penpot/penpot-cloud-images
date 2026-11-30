@@ -23,3 +23,6 @@ AWS-specific assets for building and deploying Penpot in AWS.
 - [Cleanup Checklist](docs/cleanup-checklist.md)
 - [Commands Cheatsheet](docs/commands-cheatsheet.md)
 - [Marketplace Readiness](docs/marketplace-readiness.md)
+- [Marketplace Listing Information](docs/marketplace-listing.md)
+- [Customer Deployment Guide](docs/marketplace-customer-guide.md)
+- [Marketplace Publication Checklist](docs/marketplace-publication-checklist.md)

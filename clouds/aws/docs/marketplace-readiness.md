@@ -119,7 +119,7 @@ Customer prerequisites for this path:
 - one `ACM` certificate in the same region
 - one DNS record pointing the customer hostname to the `ALB`
 
-This path is the closest thing to the current first-class customer deployment flow. Other options in the template remain useful, but they should be treated as advanced variants unless explicitly elevated later.
+This is the official first-version customer deployment path. External database, external Valkey, and SMTP configuration remain advanced options.
 
 ## Publication Template Parameters
 
@@ -209,28 +209,27 @@ Status: `Done`
 
 ### 3. Customer-Facing Stack Shape
 
-Status: `Partial`
+Status: `Done`
 
 - required deployment inputs are documented clearly
 - recommended defaults are documented for a first deployment
 - `HTTPS` deployment is documented as the primary path
 - secret handling guidance uses `SSM Parameter Store`
 - cleanup and rollback steps are documented for operators
-
-What is still missing here:
-
-- one clearly identified customer-facing deployment path, rather than a repo-internal operator perspective
-- a final pass on which inputs are required, optional, and recommended for a first customer deployment
+- the customer deployment path, required resources, recommended values, outputs, and limitations are documented in [marketplace-customer-guide.md](marketplace-customer-guide.md)
 
 ### 4. Marketplace Submission Assets
 
-Status: `Partial`
+Status: `Prepared`
 
 - product description is approved
 - support contact and escalation path are defined
 - pricing approach is decided: `Free` with no software charge
-- listing screenshots or supporting visuals are prepared if needed
+- customer setup guide and AWS architecture diagram are prepared
 - the final `CloudFormation` template intended for submission is identified
+- a publication checklist and per-release handoff record are available in [marketplace-publication-checklist.md](marketplace-publication-checklist.md)
+
+The package is prepared in the repository. Product creation, regional AMI ingestion, Marketplace validation, and submission still happen in AWS Partner Central for each release; the repository does not claim that a product is published.
 
 ### 5. Operational Confidence
 
@@ -315,11 +314,12 @@ The Marketplace workflow is intentionally separate so that:
 
 ## Definition Of Done
 
-Treat the repository as `seller-ready technical` when all of this is true:
+The repository-side publication package is prepared when the following deliverables are present:
 
-- the technical baseline stays `Done`
-- release inputs stay `Done`
-- customer-facing stack shape is promoted from `Partial` to `Done`
-- operational confidence is promoted from `Partial` to `Done`
+- approved listing information is in [marketplace-listing.md](marketplace-listing.md)
+- customer setup steps are in [marketplace-customer-guide.md](marketplace-customer-guide.md)
+- the architecture diagram and editable source are in `assets/marketplace-architecture.png` and `assets/marketplace-architecture.svg`
+- publication steps and release handoff record are in [marketplace-publication-checklist.md](marketplace-publication-checklist.md)
+- the `https-alb` end-to-end flow passes and its temporary resources are cleaned up
 
-Treat the repository as ready for full `AWS Marketplace publication` only when the Marketplace submission assets are also closed.
+This completes preparation of the repository deliverables. AWS Marketplace product setup, AMI ingestion, version validation, and submission remain release actions in AWS Partner Central.

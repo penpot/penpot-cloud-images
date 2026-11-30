@@ -581,9 +581,19 @@ aws cloudformation describe-stacks \
 
 </details>
 
-The returned outputs include the public IP, public DNS name, `PenpotUrl`, `PenpotAccessHost`, and `PenpotAccessUri`.
+The stack exposes seven outputs:
 
-For browser access, prefer `PenpotAccessUri`. For host-level checks such as `curl` or SSH troubleshooting, use `PenpotAccessHost` together with the public IP or DNS output shown by the stack.
+| Output | Description | Availability and use |
+|---|---|---|
+| `InstanceId` | EC2 instance ID for the Penpot host | All access modes |
+| `PublicIp` | Public IPv4 address of the host | All access modes |
+| `PublicDnsName` | Public DNS name of the host | All access modes |
+| `LoadBalancerDnsName` | AWS DNS name assigned to the ALB | Only with `AccessMode=https-alb` |
+| `PenpotUrl` | Expected application URL | Derived from `PenpotPublicUri` or the selected access mode |
+| `PenpotAccessHost` | Host value for customer access and host-level troubleshooting | Use with the public IP or DNS output for `curl` or SSH checks |
+| `PenpotAccessUri` | Browser URI for Penpot | Prefer this output in the browser |
+
+For browser access, use `PenpotAccessUri`. For host-level checks, use `PenpotAccessHost` with the public IP or DNS output shown by the stack.
 
 ## 14. Clean Up Test Resources
 
