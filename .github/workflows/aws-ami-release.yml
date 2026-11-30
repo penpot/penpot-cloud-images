@@ -4,9 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       penpot_release_version:
-        description: 'Optional Penpot release version override, for example 1.0.0 or v1.0.0'
+        description: 'Optional stable Penpot release version override, for example 2.19.4'
         required: false
         type: string
+      artifact_lifecycle:
+        description: 'Use temporary for a disposable test AMI; retained for a release AMI'
+        required: true
+        type: choice
+        options:
+          - retained
+          - temporary
+        default: retained
 
 jobs:
   build-ami:
@@ -20,6 +28,7 @@ jobs:
       AWS_VPC_ID: ${{ vars.AWS_VPC_ID }}
       AWS_SUBNET_ID: ${{ vars.AWS_SUBNET_ID }}
       PENPOT_RELEASE_VERSION: ${{ inputs.penpot_release_version }}
+      ARTIFACT_LIFECYCLE: ${{ inputs.artifact_lifecycle }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -77,6 +86,7 @@ jobs:
             -var "aws_region=${AWS_REGION}" \
             -var "project_tag=${PROJECT_TAG}" \
             -var "release_version=${PENPOT_RELEASE_VERSION}" \
+            -var "artifact_lifecycle=${ARTIFACT_LIFECYCLE}" \
             -var "vpc_id=${AWS_VPC_ID}" \
             -var "subnet_id=${AWS_SUBNET_ID}" \
             clouds/aws/packer/single-node.pkr.hcl | tee packer-output.log
@@ -95,10 +105,12 @@ jobs:
         env:
           PENPOT_RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
           BUILT_AMI_ID: ${{ steps.build_ami.outputs.ami_id }}
+          ARTIFACT_LIFECYCLE: ${{ inputs.artifact_lifecycle }}
         run: |
           {
             echo "## AWS AMI Release"
             echo
             echo "- Penpot release version: ${PENPOT_RELEASE_VERSION}"
             echo "- AMI ID: ${BUILT_AMI_ID}"
+            echo "- Artifact lifecycle: ${ARTIFACT_LIFECYCLE}"
           } >> "$GITHUB_STEP_SUMMARY"
