@@ -43,7 +43,7 @@ variable "artifact_lifecycle" {
 
   validation {
     condition     = contains(["temporary", "retained"], var.artifact_lifecycle)
-    error_message = "artifact_lifecycle must be either temporary or retained."
+    error_message = "Artifact lifecycle must be either temporary or retained."
   }
 }
 
