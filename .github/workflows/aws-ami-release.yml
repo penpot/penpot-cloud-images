@@ -67,8 +67,19 @@ jobs:
 
       - name: Build AMI
         id: build_ami
+        env:
+          PENPOT_RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
         run: |
-          packer build             -machine-readable             -var "aws_region=${AWS_REGION}"             -var "project_tag=${PROJECT_TAG}"             -var "release_version=${{ steps.release_version.outputs.version }}"             -var "vpc_id=${AWS_VPC_ID}"             -var "subnet_id=${AWS_SUBNET_ID}"             clouds/aws/packer/single-node.pkr.hcl | tee packer-output.log
+          set -euo pipefail
+
+          packer build \
+            -machine-readable \
+            -var "aws_region=${AWS_REGION}" \
+            -var "project_tag=${PROJECT_TAG}" \
+            -var "release_version=${PENPOT_RELEASE_VERSION}" \
+            -var "vpc_id=${AWS_VPC_ID}" \
+            -var "subnet_id=${AWS_SUBNET_ID}" \
+            clouds/aws/packer/single-node.pkr.hcl | tee packer-output.log
 
           ami_id=$(awk -F, '/artifact,0,id/ {split($NF, a, ":"); print a[2]}' packer-output.log | tail -n1)
 
@@ -81,10 +92,13 @@ jobs:
           echo "Built AMI ID: $ami_id"
 
       - name: Publish build summary
+        env:
+          PENPOT_RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
+          BUILT_AMI_ID: ${{ steps.build_ami.outputs.ami_id }}
         run: |
           {
             echo "## AWS AMI Release"
             echo
-            echo "- Penpot release version: ${{ steps.release_version.outputs.version }}"
-            echo "- AMI ID: ${{ steps.build_ami.outputs.ami_id }}"
+            echo "- Penpot release version: ${PENPOT_RELEASE_VERSION}"
+            echo "- AMI ID: ${BUILT_AMI_ID}"
           } >> "$GITHUB_STEP_SUMMARY"

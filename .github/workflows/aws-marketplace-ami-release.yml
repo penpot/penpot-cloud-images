@@ -1,5 +1,8 @@
 name: AWS Marketplace Source AMI Release
 
+# Keep Marketplace AMI releases manual until the Marketplace payment/subscription
+# flow is ready. Then add a stable-version tag trigger and use the triggering tag
+# as the release version, reusing this workflow's build and validation steps.
 on:
   workflow_dispatch:
     inputs:
@@ -94,6 +97,8 @@ jobs:
 
       - name: Build Marketplace source AMI
         id: build_ami
+        env:
+          PENPOT_RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
         run: |
           set -euo pipefail
 
@@ -102,7 +107,7 @@ jobs:
             -machine-readable
             -var "aws_region=${AWS_REGION}"
             -var "project_tag=${PROJECT_TAG}"
-            -var "release_version=${{ steps.release_version.outputs.version }}"
+            -var "release_version=${PENPOT_RELEASE_VERSION}"
             -var "vpc_id=${AWS_VPC_ID}"
             -var "subnet_id=${AWS_SUBNET_ID}"
           )
@@ -126,14 +131,19 @@ jobs:
           echo "Built Marketplace source AMI ID: $ami_id"
 
       - name: Publish build summary
+        env:
+          SOURCE_REGION: ${{ env.AWS_REGION }}
+          PENPOT_RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
+          BUILD_VARIANT: ${{ inputs.build_variant || 'default' }}
+          BUILT_AMI_ID: ${{ steps.build_ami.outputs.ami_id }}
         run: |
           {
             echo "## AWS Marketplace Source AMI Release"
             echo
-            echo "- Source region: ${{ env.AWS_REGION }}"
-            echo "- Penpot release version: ${{ steps.release_version.outputs.version }}"
-            echo "- Build variant: ${{ inputs.build_variant || 'default' }}"
-            echo "- Source AMI ID: ${{ steps.build_ami.outputs.ami_id }}"
+            echo "- Source region: ${SOURCE_REGION}"
+            echo "- Penpot release version: ${PENPOT_RELEASE_VERSION}"
+            echo "- Build variant: ${BUILD_VARIANT}"
+            echo "- Source AMI ID: ${BUILT_AMI_ID}"
             echo
             echo "This workflow builds the source AMI to register in AWS Marketplace."
           } >> "$GITHUB_STEP_SUMMARY"

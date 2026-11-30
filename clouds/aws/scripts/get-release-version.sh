@@ -34,8 +34,8 @@ fi
 
 normalized_version="${raw_version#v}"
 
-if [[ -z "$normalized_version" ]]; then
-  echo "resolved Penpot release version is empty after normalization" >&2
+if [[ ! "$normalized_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "invalid Penpot release version: expected a stable version such as 2.19.4" >&2
   exit 1
 fi
 
