@@ -37,6 +37,16 @@ variable "build_variant" {
   default = ""
 }
 
+variable "artifact_lifecycle" {
+  type    = string
+  default = "retained"
+
+  validation {
+    condition     = contains(["temporary", "retained"], var.artifact_lifecycle)
+    error_message = "artifact_lifecycle must be either temporary or retained."
+  }
+}
+
 variable "vpc_id" {
   type    = string
   default = ""
@@ -68,6 +78,7 @@ source "amazon-ebs" "al2023" {
     Project      = var.project_tag
     ManagedBy    = "packer"
     Repository   = "penpot-cloud-images"
+    Lifecycle    = var.artifact_lifecycle
     Version      = var.release_version != "" ? var.release_version : "unversioned"
     BuildVariant = var.build_variant != "" ? var.build_variant : "default"
   }
@@ -77,6 +88,7 @@ source "amazon-ebs" "al2023" {
     Project    = var.project_tag
     ManagedBy  = "packer"
     Repository = "penpot-cloud-images"
+    Lifecycle  = "temporary"
   }
 
   snapshot_tags = {
@@ -84,6 +96,7 @@ source "amazon-ebs" "al2023" {
     Project      = var.project_tag
     ManagedBy    = "packer"
     Repository   = "penpot-cloud-images"
+    Lifecycle    = var.artifact_lifecycle
     Version      = var.release_version != "" ? var.release_version : "unversioned"
     BuildVariant = var.build_variant != "" ? var.build_variant : "default"
   }

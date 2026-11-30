@@ -340,7 +340,7 @@ create_https_test_network() {
   HTTPS_TEST_VPC_ID="$(
     aws_cmd ec2 create-vpc \
       --cidr-block "10.${rand_octet}.0.0/16" \
-      --tag-specifications "ResourceType=vpc,Tags=[{Key=Name,Value=penpot-https-test-${VALIDATION_ID}}]" \
+      --tag-specifications "ResourceType=vpc,Tags=[{Key=Name,Value=penpot-https-test-${VALIDATION_ID}},{Key=Project,Value=${PROJECT_TAG}},{Key=Repository,Value=penpot-cloud-images},{Key=Lifecycle,Value=temporary}]" \
       --query 'Vpc.VpcId' \
       --output text
   )"
@@ -353,7 +353,7 @@ create_https_test_network() {
       --vpc-id "${HTTPS_TEST_VPC_ID}" \
       --cidr-block "10.${rand_octet}.1.0/24" \
       --availability-zone "${AWS_REGION}a" \
-      --tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=penpot-https-test-a-${VALIDATION_ID}}]" \
+      --tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=penpot-https-test-a-${VALIDATION_ID}},{Key=Project,Value=${PROJECT_TAG}},{Key=Repository,Value=penpot-cloud-images},{Key=Lifecycle,Value=temporary}]" \
       --query 'Subnet.SubnetId' \
       --output text
   )"
@@ -363,7 +363,7 @@ create_https_test_network() {
       --vpc-id "${HTTPS_TEST_VPC_ID}" \
       --cidr-block "10.${rand_octet}.2.0/24" \
       --availability-zone "${AWS_REGION}b" \
-      --tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=penpot-https-test-b-${VALIDATION_ID}}]" \
+      --tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=penpot-https-test-b-${VALIDATION_ID}},{Key=Project,Value=${PROJECT_TAG}},{Key=Repository,Value=penpot-cloud-images},{Key=Lifecycle,Value=temporary}]" \
       --query 'Subnet.SubnetId' \
       --output text
   )"
@@ -373,7 +373,7 @@ create_https_test_network() {
 
   HTTPS_TEST_IGW_ID="$(
     aws_cmd ec2 create-internet-gateway \
-      --tag-specifications "ResourceType=internet-gateway,Tags=[{Key=Name,Value=penpot-https-test-${VALIDATION_ID}}]" \
+      --tag-specifications "ResourceType=internet-gateway,Tags=[{Key=Name,Value=penpot-https-test-${VALIDATION_ID}},{Key=Project,Value=${PROJECT_TAG}},{Key=Repository,Value=penpot-cloud-images},{Key=Lifecycle,Value=temporary}]" \
       --query 'InternetGateway.InternetGatewayId' \
       --output text
   )"
@@ -383,7 +383,7 @@ create_https_test_network() {
   HTTPS_TEST_ROUTE_TABLE_ID="$(
     aws_cmd ec2 create-route-table \
       --vpc-id "${HTTPS_TEST_VPC_ID}" \
-      --tag-specifications "ResourceType=route-table,Tags=[{Key=Name,Value=penpot-https-test-${VALIDATION_ID}}]" \
+      --tag-specifications "ResourceType=route-table,Tags=[{Key=Name,Value=penpot-https-test-${VALIDATION_ID}},{Key=Project,Value=${PROJECT_TAG}},{Key=Repository,Value=penpot-cloud-images},{Key=Lifecycle,Value=temporary}]" \
       --query 'RouteTable.RouteTableId' \
       --output text
   )"
@@ -416,6 +416,7 @@ packer build \
   -machine-readable \
   -var "aws_region=${AWS_REGION}" \
   -var "project_tag=${PROJECT_TAG}" \
+  -var "artifact_lifecycle=temporary" \
   -var "release_version=${PENPOT_VERSION}" \
   -var "build_variant=${BUILD_VARIANT}" \
   -var "vpc_id=${AWS_VPC_ID}" \
@@ -447,6 +448,7 @@ aws_cmd ssm put-parameter \
 log "Creating temporary HTTPS stack"
 aws_cmd cloudformation create-stack \
   --stack-name "${AWS_STACK_NAME}" \
+  --tags "Key=Project,Value=${PROJECT_TAG}" "Key=Repository,Value=penpot-cloud-images" "Key=Lifecycle,Value=temporary" \
   --template-body "file://${CFN_TEMPLATE}" \
   --capabilities CAPABILITY_IAM \
   --parameters \

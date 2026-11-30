@@ -105,9 +105,15 @@ AWS_PROFILE=<profile> ./clouds/aws/scripts/resource-report.sh
 
 ## Project Cleanup
 
+Start with a read-only plan. The script requires the expected account ID and does not delete anything unless rerun with `--apply` and its confirmation phrase is typed interactively.
+
 ```bash
-AWS_PROFILE=<profile> ./clouds/aws/scripts/cleanup.sh
+AWS_PROFILE="<profile>" EXPECTED_AWS_ACCOUNT_ID="<12-digit-account-id>" \
+  AWS_REGION="<region>" ./clouds/aws/scripts/cleanup.sh \
+  --stack-name <exact-temporary-stack-name>
 ```
+
+Review the listed account, region, stacks, and resource IDs. Then rerun with `--apply` to clean them.
 
 ## HTTPS End-To-End Validation
 

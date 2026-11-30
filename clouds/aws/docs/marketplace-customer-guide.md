@@ -71,7 +71,7 @@ Open PenpotAccessUri in a browser after DNS has propagated. PenpotAccessHost is 
 
 ## Updates, backups, and limitations
 
-Follow the release-specific Penpot upgrade instructions before changing PenpotVersion. Back up the local PostgreSQL data and verify the backup before an upgrade or any operation that can replace the host. See the repository's AWS maintenance and upgrade guidance for the supported upgrade process.
+Follow the release-specific Penpot upgrade instructions before changing PenpotVersion. Back up the local PostgreSQL data and verify the backup before an upgrade or any operation that can replace the host. See the [in-place upgrade procedure](execution-guide.md#12-in-place-penpot-upgrade-through-cloudformation-and-ssm) for the supported upgrade process.
 
 The default deployment has one application host and local database and cache services. It does not provide high availability. The customer is responsible for backups, recovery, patching, access control, DNS, and AWS costs.
 

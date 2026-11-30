@@ -178,7 +178,7 @@ export AWS_KEY_NAME="<key-pair-name>"
 
 </details>
 
-## 5. Build The AMI With Packer
+## 5. Validate The AWS Assets
 
 Before creating resources, you can run the lightweight validation helper:
 
@@ -204,6 +204,7 @@ Run the build from the repository root:
 packer build \
   -var "aws_region=$AWS_REGION" \
   -var "project_tag=$PROJECT_TAG" \
+  -var "artifact_lifecycle=temporary" \
   -var "vpc_id=$AWS_VPC_ID" \
   -var "subnet_id=$AWS_SUBNET_ID" \
   clouds/aws/packer/single-node.pkr.hcl
@@ -227,7 +228,8 @@ Example:
 packer build \
   -var "aws_region=$AWS_REGION" \
   -var "project_tag=$PROJECT_TAG" \
-  -var "release_version=2.14.2" \
+  -var "artifact_lifecycle=temporary" \
+  -var "release_version=$PENPOT_VERSION" \
   -var "build_variant=ssm" \
   -var "vpc_id=$AWS_VPC_ID" \
   -var "subnet_id=$AWS_SUBNET_ID" \
@@ -239,13 +241,13 @@ packer build \
 That produces an AMI name like:
 
 ```text
-penpot-cloud-image-aws-2.14.2-ssm
+penpot-cloud-image-aws-<penpot-version>-ssm
 ```
 
 while the version tag remains:
 
 ```text
-Version=2.14.2
+Version=<penpot-version>
 ```
 
 ## 7. Export The New AMI ID
@@ -292,6 +294,10 @@ aws cloudformation create-stack \
   --stack-name "$AWS_STACK_NAME" \
   --template-body file://clouds/aws/cloudformation/penpot-single-node.yaml \
   --capabilities CAPABILITY_IAM \
+  --tags \
+    Key=Project,Value=penpot-cloud-image-aws \
+    Key=Repository,Value=penpot-cloud-images \
+    Key=Lifecycle,Value=temporary \
   --parameters \
     ParameterKey=AmiId,ParameterValue="$AWS_AMI_ID" \
     ParameterKey=InstanceType,ParameterValue=t3.medium \
@@ -336,6 +342,10 @@ aws cloudformation create-stack \
   --stack-name "$AWS_STACK_NAME" \
   --template-body file://clouds/aws/cloudformation/penpot-single-node.yaml \
   --capabilities CAPABILITY_IAM \
+  --tags \
+    Key=Project,Value=penpot-cloud-image-aws \
+    Key=Repository,Value=penpot-cloud-images \
+    Key=Lifecycle,Value=temporary \
   --parameters \
     ParameterKey=AmiId,ParameterValue="$AWS_AMI_ID" \
     ParameterKey=InstanceType,ParameterValue=t3.medium \
@@ -363,6 +373,10 @@ aws cloudformation create-stack \
   --stack-name "$AWS_STACK_NAME" \
   --template-body file://clouds/aws/cloudformation/penpot-single-node.yaml \
   --capabilities CAPABILITY_IAM \
+  --tags \
+    Key=Project,Value=penpot-cloud-image-aws \
+    Key=Repository,Value=penpot-cloud-images \
+    Key=Lifecycle,Value=temporary \
   --parameters \
     ParameterKey=AmiId,ParameterValue="$AWS_AMI_ID" \
     ParameterKey=InstanceType,ParameterValue=t3.medium \
@@ -559,7 +573,7 @@ For direct debugging only, the helper is still available manually on the instanc
 <summary>Show manual instance command</summary>
 
 ```bash
-sudo /opt/penpot/bin/upgrade-penpot.sh 2.14.3
+sudo /opt/penpot/bin/upgrade-penpot.sh <new-penpot-version>
 ```
 
 </details>
@@ -603,12 +617,14 @@ When validation is complete:
 <summary>Show cleanup command</summary>
 
 ```bash
-./clouds/aws/scripts/cleanup.sh
+EXPECTED_AWS_ACCOUNT_ID="<12-digit-account-id>" \
+AWS_PROFILE="$AWS_PROFILE" AWS_REGION="$AWS_REGION" \
+./clouds/aws/scripts/cleanup.sh --stack-name "$AWS_STACK_NAME"
 ```
 
 </details>
 
-This removes test resources associated with the current project tag.
+This prints a dry-run plan. Review the account, region, stack, and resource IDs, then rerun with `--apply` and type the confirmation phrase. Only `Lifecycle=temporary` resources are eligible; release AMIs default to `Lifecycle=retained`.
 
 ## Technical Note
 

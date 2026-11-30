@@ -2,85 +2,67 @@
 
 ## Goal
 
-Make AWS test runs observable before and after cleanup so we can verify that no project resources are left behind.
+Inspect AWS resources created by this repository and remove only disposable validation resources.
 
-## Project Resource Convention
+## Resource Lifecycle Tags
 
-Tracked resources use:
-
-- tag `Project=penpot-cloud-image-aws`
-- tag `Repository=penpot-cloud-images`
-
-This is applied to:
-
-- Packer-created AMIs
-- Packer-created snapshots
-- Packer builder resources where tagging is supported
-- CloudFormation-created EC2 instance
-- CloudFormation-created security group
-
-## Scripts
-
-### Resource report
-
-Use:
-
-```bash
-AWS_PROFILE=<profile> ./clouds/aws/scripts/resource-report.sh
-```
-
-This lists:
-
-- matching CloudFormation stacks
-- tagged EC2 instances
-- tagged AMIs
-- tagged snapshots
-- tagged security groups
-- matching `/penpot/` SSM parameters for the project
-- optional HTTPS test VPC/subnets when `HTTPS_TEST_VPC_ID` is set
-
-### Cleanup
-
-Use:
-
-```bash
-AWS_PROFILE=<profile> ./clouds/aws/scripts/cleanup.sh
-```
-
-This script:
-
-1. prints a `before` report
-2. deletes matching CloudFormation stacks
-3. terminates tagged EC2 instances
-4. deregisters tagged AMIs
-5. deletes tagged snapshots
-6. attempts to delete tagged security groups
-7. deletes matching `/penpot/` SSM parameters
-8. optionally deletes the HTTPS test network when `HTTPS_TEST_*` variables are set
-9. prints an `after` report
-
-## Safety Model
-
-The cleanup is intentionally limited to resources tagged as:
+Repository resources use these tags:
 
 - `Project=penpot-cloud-image-aws`
+- `Repository=penpot-cloud-images`
+- `Lifecycle=temporary` for disposable validation resources
+- `Lifecycle=retained` for AMIs and snapshots intended to remain available
 
-and CloudFormation stack names containing:
+Packer builds default to `Lifecycle=retained`. The HTTPS end-to-end validation explicitly marks its AMI, snapshot, network, and CloudFormation stack as temporary.
 
-- `penpot`
+## Resource Report
 
-## Recommended Usage
-
-Before a test:
-
-```bash
-AWS_PROFILE=<profile> ./clouds/aws/scripts/resource-report.sh
-```
-
-After a test:
+Use the report to inspect project resources in the selected account and region:
 
 ```bash
-AWS_PROFILE=<profile> ./clouds/aws/scripts/cleanup.sh
+AWS_PROFILE=<profile> AWS_REGION=<region> \
+  ./clouds/aws/scripts/resource-report.sh
 ```
 
-Then verify the `after` report is empty for project resources.
+The report includes lifecycle tags for instances, AMIs, and snapshots. It lists CloudFormation stacks for inspection; it does not delete them.
+
+## Cleanup: Dry Run First
+
+Cleanup is read-only by default. Set the account ID you expect to target and pass the exact temporary stack name when you want that stack included:
+
+```bash
+AWS_PROFILE="<profile>" \
+EXPECTED_AWS_ACCOUNT_ID="<12-digit-account-id>" \
+AWS_REGION="<region>" \
+./clouds/aws/scripts/cleanup.sh \
+  --stack-name <exact-temporary-stack-name>
+```
+
+Review the displayed AWS profile, account, region, stack names, and resource IDs. Without `--apply`, the script makes no changes.
+
+## Apply The Reviewed Plan
+
+After reviewing the dry-run output, repeat the command with `--apply`:
+
+```bash
+AWS_PROFILE="<profile>" \
+EXPECTED_AWS_ACCOUNT_ID="<12-digit-account-id>" \
+AWS_REGION="<region>" \
+./clouds/aws/scripts/cleanup.sh \
+  --stack-name <exact-temporary-stack-name> \
+  --apply
+```
+
+The script checks the AWS account and requires the stack to carry the matching `Project`, `Repository`, and `Lifecycle=temporary` tags. It then asks you to type `DELETE <account-id> <region> penpot-cloud-image-aws` in an interactive terminal.
+
+Orphan EC2 instances, AMIs, snapshots, and security groups are eligible only when all three ownership tags match. `Lifecycle=retained` assets are not selected. SSM parameters are removed only below `/penpot/<exact-stack-name>/` for stack names explicitly supplied with `--stack-name`.
+
+If the HTTPS test network was created with `--create-network`, include its exact IDs by setting `HTTPS_TEST_VPC_ID`, both subnet IDs, the internet gateway ID, and route table ID. The script verifies the ownership tags and checks that the subnets belong to the specified VPC before proposing deletion. The end-to-end validation script normally removes this network itself.
+
+## Safety Notes
+
+- CloudFormation stacks are never found by a broad name search for deletion.
+- `EXPECTED_AWS_ACCOUNT_ID` is required and must match the account returned by STS.
+- `--apply` is required for changes, and the confirmation phrase must be typed interactively.
+- Resources without `Lifecycle=temporary` are left alone. Review older untagged resources separately before deleting them.
+- Do not change `PROJECT_TAG` or the account/region between reviewing a plan and applying it.

@@ -51,7 +51,7 @@ echo
 echo "EC2 instances"
 aws_cmd ec2 describe-instances \
   --filters "Name=tag:Project,Values=${PROJECT_TAG}" "Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
-  --query "Reservations[].Instances[].[InstanceId,State.Name,Tags[?Key=='Name']|[0].Value,PublicDnsName]" \
+  --query "Reservations[].Instances[].[InstanceId,State.Name,Tags[?Key=='Name']|[0].Value,Tags[?Key=='Lifecycle']|[0].Value,PublicDnsName]" \
   --output table || true
 echo
 
@@ -59,7 +59,7 @@ echo "AMIs"
 aws_cmd ec2 describe-images \
   --owners self \
   --filters "Name=tag:Project,Values=${PROJECT_TAG}" \
-  --query "Images[].[ImageId,Name,CreationDate,State]" \
+  --query "Images[].[ImageId,Name,CreationDate,State,Tags[?Key=='Lifecycle']|[0].Value]" \
   --output table || true
 echo
 
@@ -67,7 +67,7 @@ echo "Snapshots"
 aws_cmd ec2 describe-snapshots \
   --owner-ids self \
   --filters "Name=tag:Project,Values=${PROJECT_TAG}" \
-  --query "Snapshots[].[SnapshotId,StartTime,State,VolumeSize]" \
+  --query "Snapshots[].[SnapshotId,StartTime,State,VolumeSize,Tags[?Key=='Lifecycle']|[0].Value]" \
   --output table || true
 echo
 

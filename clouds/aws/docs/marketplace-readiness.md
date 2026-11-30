@@ -194,7 +194,7 @@ Status: `Done`
 - `validate-https-e2e.sh` passes in a disposable test account or test environment
 - `https-alb` is the reference access mode for seller-oriented validation
 - `SSM Parameter Store` secrets are used instead of inline secret values
-- cleanup leaves no active `EC2`, `ALB`, `AMI`, snapshot, `SSM`, or test-network resources behind
+- cleanup removes temporary validation resources; long-lived Marketplace source AMIs and their snapshots are managed separately
 - the `CloudFormation` template validates cleanly
 
 ### 2. Release Inputs
@@ -236,7 +236,7 @@ The package is prepared in the repository. Product creation, regional AMI ingest
 Status: `Partial`
 
 - a repeatable pre-release validation runbook exists
-- a release owner is defined for Marketplace pushes
+- release ownership is identified at team level as Infrastructure
 - the team knows which steps stay manual and which are automated
 - failure logs from the validation flow are understandable without re-debugging the script
 
