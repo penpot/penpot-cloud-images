@@ -42,6 +42,17 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Check E2E configuration
+        env:
+          E2E_KEY_NAME: ${{ vars.E2E_KEY_NAME }}
+          E2E_DOMAIN_NAME: ${{ vars.E2E_DOMAIN_NAME }}
+          E2E_ACM_CERTIFICATE_ARN: ${{ vars.E2E_ACM_CERTIFICATE_ARN }}
+        run: |
+          set -euo pipefail
+          : "${E2E_KEY_NAME:?Missing GitHub repository variable E2E_KEY_NAME}"
+          : "${E2E_DOMAIN_NAME:?Missing GitHub repository variable E2E_DOMAIN_NAME}"
+          : "${E2E_ACM_CERTIFICATE_ARN:?Missing GitHub repository variable E2E_ACM_CERTIFICATE_ARN}"
+
       - name: Resolve Penpot release tag
         id: penpot_release
         uses: actions/github-script@v7
@@ -101,11 +112,24 @@ jobs:
           echo "ami_id=$ami_id" >> "$GITHUB_OUTPUT"
           echo "Built AMI ID: $ami_id"
 
+      - name: Validate built AMI with temporary HTTPS deployment
+        id: e2e_validation
+        env:
+          AWS_AMI_ID: ${{ steps.build_ami.outputs.ami_id }}
+          PENPOT_VERSION: ${{ steps.release_version.outputs.version }}
+          AWS_KEY_NAME: ${{ vars.E2E_KEY_NAME }}
+          DOMAIN_NAME: ${{ vars.E2E_DOMAIN_NAME }}
+          ACM_CERTIFICATE_ARN: ${{ vars.E2E_ACM_CERTIFICATE_ARN }}
+          AWS_SSH_CIDR: 127.0.0.1/32
+        run: bash clouds/aws/scripts/validate-https-e2e.sh --create-network
+
       - name: Publish build summary
         env:
           PENPOT_RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
           BUILT_AMI_ID: ${{ steps.build_ami.outputs.ami_id }}
           ARTIFACT_LIFECYCLE: ${{ inputs.artifact_lifecycle }}
+          E2E_STACK_NAME: ${{ steps.e2e_validation.outputs.stack_name }}
+          E2E_ALB_DNS: ${{ steps.e2e_validation.outputs.alb_dns_name }}
         run: |
           {
             echo "## AWS AMI Release"
@@ -113,4 +137,7 @@ jobs:
             echo "- Penpot release version: ${PENPOT_RELEASE_VERSION}"
             echo "- AMI ID: ${BUILT_AMI_ID}"
             echo "- Artifact lifecycle: ${ARTIFACT_LIFECYCLE}"
+            echo "- HTTPS E2E validation: passed"
+            echo "- E2E stack (cleaned): ${E2E_STACK_NAME}"
+            echo "- ALB DNS tested: ${E2E_ALB_DNS}"
           } >> "$GITHUB_STEP_SUMMARY"

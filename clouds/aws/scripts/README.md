@@ -16,7 +16,16 @@ Operational helper scripts for the current `AWS` delivery flow.
   Runs lightweight static validation for the AWS delivery assets without creating resources.
 
 - `validate-https-e2e.sh`
-  Runs a temporary end-to-end HTTPS validation flow: build AMI, create SSM secret, deploy `https-alb`, smoke test HTTPS with SNI against the ALB, and clean up all temporary resources on exit.
+  Runs an end-to-end HTTPS validation flow. It can build a temporary AMI or validate an existing `AWS_AMI_ID`, creates a temporary SSM secret and `https-alb` stack, checks HTTPS with SNI, and cleans temporary resources on exit. `--keep-resources` preserves the successful stack and test network for browser checks and prints their IDs.
+  An AMI passed through `AWS_AMI_ID` is never deregistered by this script; its lifecycle is managed separately from the temporary test stack.
+
+The `AWS AMI Release` workflow runs this E2E check against the AMI it just built. Configure these GitHub repository variables:
+
+- `E2E_KEY_NAME`: an existing EC2 key pair name in the target region
+- `E2E_DOMAIN_NAME`: a hostname covered by the ACM certificate, such as `penpot-test.sancfc.es`
+- `E2E_ACM_CERTIFICATE_ARN`: the issued ACM certificate ARN in the target region
+
+The GitHub OIDC role must also allow the temporary network, EC2, CloudFormation, ALB, SSM, and IAM operations used by the CloudFormation template, including `iam:PassRole`. The E2E check uses `AWS_SSH_CIDR=127.0.0.1/32` because it does not require inbound SSH.
 
 ## Typical Usage
 

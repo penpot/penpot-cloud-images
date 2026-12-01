@@ -4,24 +4,22 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  AWS_PROFILE=<profile> bash clouds/aws/scripts/validate-https-e2e.sh [--create-network]
+  AWS_PROFILE=<profile> bash clouds/aws/scripts/validate-https-e2e.sh [--create-network] [--ami-id <ami-id>] [--keep-resources]
 
 Description:
   Runs an end-to-end HTTPS validation for the Penpot single-node AWS flow.
 
 What it does:
   - optionally creates a temporary HTTPS test network
-  - builds a temporary AMI with Packer
+  - builds a temporary AMI with Packer, or uses the AMI supplied with --ami-id / AWS_AMI_ID
   - creates a temporary SSM SecureString secret
   - deploys a temporary CloudFormation stack in https-alb mode
   - waits for CREATE_COMPLETE
   - checks HTTPS reachability through the ALB using the requested DOMAIN_NAME with SNI
-  - cleans up all temporary resources on exit
+  - cleans up all temporary resources on exit; --keep-resources preserves them after a successful validation
 
 Required environment:
-  AWS_PROFILE
-  AWS_REGION
-  PROJECT_TAG
+  AWS credentials (AWS_PROFILE locally; GitHub OIDC in the workflow)
   PENPOT_VERSION
   AWS_KEY_NAME
   DOMAIN_NAME
@@ -42,6 +40,7 @@ Optional environment:
   INSTANCE_TYPE        Defaults to t3.medium
   DEPLOYMENT_MODE      Defaults to test
   BUILD_VARIANT        Optional custom AMI suffix
+  AWS_AMI_ID           Existing AMI to validate instead of building one
 EOF
 }
 
@@ -51,13 +50,20 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 fi
 
 CREATE_NETWORK=false
-if [[ "${1:-}" == "--create-network" ]]; then
-  CREATE_NETWORK=true
-elif [[ -n "${1:-}" ]]; then
-  echo "unknown argument: ${1}" >&2
-  usage >&2
-  exit 1
-fi
+KEEP_RESOURCES=false
+PROVIDED_AMI_ID="${AWS_AMI_ID:-}"
+while (($# > 0)); do
+  case "$1" in
+    --create-network) CREATE_NETWORK=true; shift ;;
+    --keep-resources) KEEP_RESOURCES=true; shift ;;
+    --ami-id)
+      [[ -n "${2:-}" ]] || { echo "--ami-id requires an AMI ID" >&2; exit 1; }
+      PROVIDED_AMI_ID="$2"
+      shift 2
+      ;;
+    *) echo "unknown argument: $1" >&2; usage >&2; exit 1 ;;
+  esac
+done
 
 AWS_REGION="${AWS_REGION:-eu-west-1}"
 PROJECT_TAG="${PROJECT_TAG:-penpot-cloud-image-aws}"
@@ -83,7 +89,11 @@ require_var() {
 }
 
 aws_cmd() {
-  aws --profile "${AWS_PROFILE}" --region "${AWS_REGION}" "$@"
+  if [[ -n "${AWS_PROFILE:-}" ]]; then
+    aws --profile "${AWS_PROFILE}" --region "${AWS_REGION}" "$@"
+  else
+    aws --region "${AWS_REGION}" "$@"
+  fi
 }
 
 log() {
@@ -180,11 +190,11 @@ wait_for_dns_resolution() {
 }
 
 CLEANUP_STACK=true
-CLEANUP_AMI=true
+CLEANUP_AMI=false
 CLEANUP_SSM=true
 CLEANUP_NETWORK=false
 VALIDATION_SUCCEEDED=false
-AWS_AMI_ID=""
+AWS_AMI_ID="${PROVIDED_AMI_ID}"
 AWS_STACK_NAME=""
 PENPOT_SECRET_SSM_PARAM=""
 STACK_SNAPSHOT_IDS=()
@@ -244,6 +254,24 @@ EOF
 
 cleanup() {
   set +e
+
+  if [[ "${VALIDATION_SUCCEEDED}" == "true" && "${KEEP_RESOURCES}" == "true" ]]; then
+    CLEANUP_STACK=false
+    CLEANUP_AMI=false
+    CLEANUP_SSM=false
+    CLEANUP_NETWORK=false
+    log "Keeping validated resources for manual browser testing"
+    log "stack_name: ${AWS_STACK_NAME}"
+    log "ssm_parameter: ${PENPOT_SECRET_SSM_PARAM}"
+    log "ami_id: ${AWS_AMI_ID}"
+    if [[ -n "${HTTPS_TEST_VPC_ID}" ]]; then
+      log "test_vpc_id: ${HTTPS_TEST_VPC_ID}"
+      log "test_subnet_id_a: ${HTTPS_TEST_SUBNET_ID_A}"
+      log "test_subnet_id_b: ${HTTPS_TEST_SUBNET_ID_B}"
+      log "test_internet_gateway_id: ${HTTPS_TEST_IGW_ID}"
+      log "test_route_table_id: ${HTTPS_TEST_ROUTE_TABLE_ID}"
+    fi
+  fi
 
   if [[ "${VALIDATION_SUCCEEDED}" != "true" ]]; then
     collect_failure_diagnostics
@@ -310,16 +338,18 @@ require_cmd aws
 require_cmd bash
 require_cmd curl
 require_cmd dig
-require_cmd packer
 require_cmd sed
 require_cmd openssl
 
-require_var AWS_PROFILE
 require_var PENPOT_VERSION
 require_var AWS_KEY_NAME
 require_var DOMAIN_NAME
 require_var ACM_CERTIFICATE_ARN
 require_var AWS_SSH_CIDR
+
+if [[ -z "${AWS_AMI_ID}" ]]; then
+  require_cmd packer
+fi
 
 if [[ "${CREATE_NETWORK}" == "false" ]]; then
   require_var AWS_VPC_ID
@@ -344,6 +374,7 @@ create_https_test_network() {
       --query 'Vpc.VpcId' \
       --output text
   )"
+  CLEANUP_NETWORK=true
 
   aws_cmd ec2 modify-vpc-attribute --vpc-id "${HTTPS_TEST_VPC_ID}" --enable-dns-support '{"Value":true}' >/dev/null
   aws_cmd ec2 modify-vpc-attribute --vpc-id "${HTTPS_TEST_VPC_ID}" --enable-dns-hostnames '{"Value":true}' >/dev/null
@@ -399,7 +430,6 @@ create_https_test_network() {
   AWS_VPC_ID="${HTTPS_TEST_VPC_ID}"
   AWS_SUBNET_ID="${HTTPS_TEST_SUBNET_ID_A}"
   LOAD_BALANCER_SUBNET_ID="${HTTPS_TEST_SUBNET_ID_B}"
-  CLEANUP_NETWORK=true
 }
 
 if [[ "${CREATE_NETWORK}" == "true" ]]; then
@@ -407,34 +437,50 @@ if [[ "${CREATE_NETWORK}" == "true" ]]; then
   create_https_test_network
 fi
 
-log "Initializing Packer plugins"
-packer init "${PACKER_TEMPLATE}" >/dev/null
-
-log "Building temporary AMI with Packer"
-PACKER_LOG="/tmp/penpot-https-e2e-${VALIDATION_ID}.log"
-packer build \
-  -machine-readable \
-  -var "aws_region=${AWS_REGION}" \
-  -var "project_tag=${PROJECT_TAG}" \
-  -var "artifact_lifecycle=temporary" \
-  -var "release_version=${PENPOT_VERSION}" \
-  -var "build_variant=${BUILD_VARIANT}" \
-  -var "vpc_id=${AWS_VPC_ID}" \
-  -var "subnet_id=${AWS_SUBNET_ID}" \
-  "${PACKER_TEMPLATE}" | tee "${PACKER_LOG}" >/dev/null
-
-AWS_AMI_ID="$(sed -n 's/.*artifact,0,id,[^:]*:\(ami-[A-Za-z0-9]*\).*/\1/p' "${PACKER_LOG}" | tail -n1)"
 if [[ -z "${AWS_AMI_ID}" ]]; then
-  echo "failed to extract AMI ID from Packer output" >&2
-  exit 1
-fi
+  CLEANUP_AMI=true
+  log "Initializing Packer plugins"
+  packer init "${PACKER_TEMPLATE}" >/dev/null
 
-mapfile -t STACK_SNAPSHOT_IDS < <(
-  aws_cmd ec2 describe-images \
-    --image-ids "${AWS_AMI_ID}" \
-    --query 'Images[0].BlockDeviceMappings[].Ebs.SnapshotId' \
-    --output text | tr '\t' '\n'
-)
+  log "Building temporary AMI with Packer"
+  PACKER_LOG="/tmp/penpot-https-e2e-${VALIDATION_ID}.log"
+  packer build \
+    -machine-readable \
+    -var "aws_region=${AWS_REGION}" \
+    -var "project_tag=${PROJECT_TAG}" \
+    -var "artifact_lifecycle=temporary" \
+    -var "release_version=${PENPOT_VERSION}" \
+    -var "build_variant=${BUILD_VARIANT}" \
+    -var "vpc_id=${AWS_VPC_ID}" \
+    -var "subnet_id=${AWS_SUBNET_ID}" \
+    "${PACKER_TEMPLATE}" | tee "${PACKER_LOG}" >/dev/null
+
+  AWS_AMI_ID="$(sed -n 's/.*artifact,0,id,[^:]*:\(ami-[A-Za-z0-9]*\).*/\1/p' "${PACKER_LOG}" | tail -n1)"
+  if [[ -z "${AWS_AMI_ID}" ]]; then
+    echo "failed to extract AMI ID from Packer output" >&2
+    exit 1
+  fi
+
+  mapfile -t STACK_SNAPSHOT_IDS < <(
+    aws_cmd ec2 describe-images \
+      --image-ids "${AWS_AMI_ID}" \
+      --query 'Images[0].BlockDeviceMappings[].Ebs.SnapshotId' \
+      --output text | tr '\t' '\n'
+  )
+else
+  log "Using existing AMI: ${AWS_AMI_ID}"
+  read -r AMI_STATE AMI_OWNER_ID < <(
+    aws_cmd ec2 describe-images \
+      --image-ids "${AWS_AMI_ID}" \
+      --query 'Images[0].[State,OwnerId]' \
+      --output text
+  )
+  AWS_ACCOUNT_ID="$(aws_cmd sts get-caller-identity --query Account --output text)"
+  if [[ "${AMI_STATE}" != "available" || "${AMI_OWNER_ID}" != "${AWS_ACCOUNT_ID}" ]]; then
+    echo "AMI must be available and owned by the current AWS account (state=${AMI_STATE}, owner=${AMI_OWNER_ID})." >&2
+    exit 1
+  fi
+fi
 
 AWS_STACK_NAME="penpot-cloud-image-aws-https-e2e-${VALIDATION_ID}"
 PENPOT_SECRET_SSM_PARAM="/penpot/${AWS_STACK_NAME}/secret-key"
@@ -512,6 +558,14 @@ log "Running HTTPS smoke test against ALB"
 wait_for_https_smoke_test "${DOMAIN_NAME}" "${ALB_DNS_NAME}" 18 10
 
 VALIDATION_SUCCEEDED=true
+
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  {
+    echo "ami_id=${AWS_AMI_ID}"
+    echo "stack_name=${AWS_STACK_NAME}"
+    echo "alb_dns_name=${ALB_DNS_NAME}"
+  } >> "${GITHUB_OUTPUT}"
+fi
 
 log
 log "HTTPS end-to-end validation passed"
